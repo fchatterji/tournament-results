@@ -1,50 +1,56 @@
 #!/usr/bin/env python
-# 
+#
 # tournament.py -- implementation of a Swiss-system tournament
 #
 
-import psycopg2
+import os
+
+import psycopg
+
+DEFAULT_DATABASE_URL = "postgresql://tournament:tournament@localhost:5432/tournament"
 
 
-def connect(database_name="tournament"):
+def database_url():
+    """Return the connection string from DATABASE_URL, or the local default."""
+    return os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)
+
+
+def connect():
     """Connect to the PostgreSQL database.  Returns a database connection."""
     try:
-        connection = psycopg2.connect("dbname={}".format(database_name))
-        cursor = connection.cursor()
-        return connection, cursor
-    except:
-        print("Failure to connect to the database")
+        return psycopg.connect(database_url())
+    except psycopg.OperationalError as error:
+        raise ConnectionError(
+            "Failure to connect to the database. Is Postgres running and "
+            "DATABASE_URL set? (see .env.example)"
+        ) from error
+
+
+def execute(query, params=None):
+    """Run a statement that changes data and commit it."""
+    with connect() as connection:
+        connection.execute(query, params)
+
+
+def fetch_all(query, params=None):
+    """Run a query and return all rows."""
+    with connect() as connection:
+        return connection.execute(query, params).fetchall()
 
 
 def deleteMatches():
     """Remove all the match records from the database."""
-    connection, cursor = connect()
-    query = "DELETE FROM matches;"
-    cursor.execute(query)
-    connection.commit()
-    connection.close()
+    execute("DELETE FROM matches;")
 
 
 def deletePlayers():
     """Remove all the player records from the database."""
-    connection, cursor = connect()
-    query = "DELETE FROM players;"
-    cursor.execute(query)
-    connection.commit()
-    connection.close()
+    execute("DELETE FROM players;")
 
 
 def countPlayers():
     """Returns the number of players currently registered."""
-    connection, cursor = connect()
-    query = "SELECT count(*) FROM players;"
-    cursor.execute(query)
-
-    count_of_players = cursor.fetchone()[0]
-
-    connection.close()
-
-    return count_of_players
+    return fetch_all("SELECT count(*) FROM players;")[0][0]
 
 
 def registerPlayer(name):
@@ -56,12 +62,7 @@ def registerPlayer(name):
     Args:
       name: the player's full name (need not be unique).
     """
-    connection, cursor = connect()
-    query = "INSERT INTO players (name) values (%s);"
-    params = (name,)
-    cursor.execute(query, params)
-    connection.commit()
-    connection.close()
+    execute("INSERT INTO players (name) VALUES (%s);", (name,))
 
 
 def playerStandings():
@@ -77,15 +78,7 @@ def playerStandings():
         wins: the number of matches the player has won
         matches: the number of matches the player has played
     """
-    connection, cursor = connect()
-    query = "SELECT * FROM v_standings;"
-    cursor.execute(query)
-
-    standings = cursor.fetchall()
-
-    connection.close()
-
-    return standings
+    return fetch_all("SELECT id, name, wins, matches FROM v_standings;")
 
 
 def reportMatch(winner, loser):
@@ -95,13 +88,22 @@ def reportMatch(winner, loser):
       winner:  the id number of the player who won
       loser:  the id number of the player who lost
     """
-    connection, cursor = connect()
-    query = "INSERT INTO matches (winner_id, loser_id) VALUES (%s, %s);"
-    params = (winner, loser) 
-    cursor.execute(query, params)
+    execute(
+        "INSERT INTO matches (winner_id, loser_id) VALUES (%s, %s);",
+        (winner, loser),
+    )
 
-    connection.commit()
-    connection.close()
+
+def pair_standings(standings):
+    """Pair adjacent players from a standings list.
+
+    Takes (id, name, wins, matches) rows already sorted by wins and returns
+    (id1, name1, id2, name2) tuples: first with second, third with fourth, ...
+    """
+    players = [(standing[0], standing[1]) for standing in standings]
+    evens = players[0::2]
+    odds = players[1::2]
+    return [first + second for first, second in zip(evens, odds, strict=False)]
 
 
 def swissPairings():
@@ -119,20 +121,4 @@ def swissPairings():
         id2: the second player's unique id
         name2: the second player's name
     """
-    standings = playerStandings()
-
-    # standings includes the player id, name, wins and matches. Here
-    # we select only the player id and name.
-    standings = [(standing[0], standing[1]) for standing in standings]
-
-    #  pair alternate players from the player standings table
-    # to get a list of ((id1, name1), (id2, name2)) tuples
-    evens = standings[0::2]
-    odds = standings[1::2]
-    pairings = zip(evens, odds)
-
-    # concatenate the first and second player for each pairing
-    # to get a list of (id1, name1, id2, name2) tuples
-    pairings = [pairing[0] + pairing[1] for pairing in pairings]
-
-    return pairings
+    return pair_standings(playerStandings())
