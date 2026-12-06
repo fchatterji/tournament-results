@@ -14,7 +14,7 @@ Swiss-system tournament planner (Udacity 2016 project). Python 3.12, psycopg 3, 
 - `tournament.sql`: idempotent schema (drops and recreates). Tables `players`, `matches`; views `v_wins` / `v_losses` -> `v_players_wins` / `v_players_losses` -> `v_standings` (sorted by wins desc, then id).
 - `conftest.py`: session fixture `schema` loads `tournament.sql`; fixture `db` clears players and matches before each DB test.
 - Tests: `tournament_test.py` (original Udacity checks, pytest form) and `test_tournament_extra.py`.
-- CI: `.github/workflows/ci.yml`, Postgres service container, `uv sync --locked`, ruff, pytest. Triggers on the `master` branch.
+- CI: `.github/workflows/ci.yml`, Postgres service container, `uv sync --locked`, ruff, pytest. Triggers on the `main` branch.
 
 ## Conventions
 - Keep the camelCase public function names: they are the Udacity API the tests use. New helpers use snake_case.
@@ -25,4 +25,4 @@ Swiss-system tournament planner (Udacity 2016 project). Python 3.12, psycopg 3, 
 - Don't change the behaviour checked by `tournament_test.py`.
 - Never commit `.env`; keep `.env.example` in sync with config.
 - Keep the Udacity notice in README.
-- Public repo. Commit on `master` (the default branch) and push; no force-push.
+- Public repo. Commit on `main` (the default branch) and push; no force-push.
