@@ -1,47 +1,61 @@
 # tournament-results
 
-## Description
+A Swiss-system tournament planner: a PostgreSQL database stores players and matches, and a Python module reports standings and pairs players for the next round.
 
-A simple swiss tournament planner, composed of a database to store the game matches between players and code to query this data and determine the winners of various games.
+## Status
+Done. Udacity Full Stack Nanodegree project from 2016, ported to Python 3.12 and psycopg 3 in 2026; it runs against a local docker Postgres instead of the original Vagrant VM.
 
-This project runs a set of tests to confirm that the planner works.
+## Quick start
+```powershell
+uv sync                    # installs Python 3.12 deps into .venv
+docker compose up -d       # Postgres on localhost:5432, database "tournament", schema loaded
+uv run pytest              # runs the test suite against that database
+```
+The connection string comes from `DATABASE_URL` (see `.env.example`). The default in `tournament.py` already matches the docker database, so you only need to set it for another server:
+```powershell
+$env:DATABASE_URL = "postgresql://user:password@host:5432/tournament"
+```
 
-## Getting started
+## Usage
+`tournament.py` is a library; use it from Python:
+```powershell
+uv run python -c "import tournament as t; t.registerPlayer('Ada'); t.registerPlayer('Bob'); print(t.swissPairings())"
+```
+Functions (names kept from the Udacity API):
+- `registerPlayer(name)`, `countPlayers()`, `deletePlayers()`
+- `reportMatch(winner_id, loser_id)`, `deleteMatches()`
+- `playerStandings()` -> `[(id, name, wins, matches), ...]` sorted by wins (ties by id)
+- `swissPairings()` -> `[(id1, name1, id2, name2), ...]` pairing adjacent players in the standings
 
-To set up the project
-- install Git, Virtual Box and Vagrant. Detailed installation instructions can be found here: https://www.udacity.com/wiki/ud197/install-vagrant
-- Download this tournament repository and place it in your /vagrant directory.
+Reset the schema (drops all data):
+```powershell
+docker compose exec db psql -U tournament -d tournament -f /docker-entrypoint-initdb.d/tournament.sql
+```
 
-## Run the project 
+## Project structure
+```
+tournament.py             Swiss tournament functions (psycopg 3, DATABASE_URL)
+tournament.sql            schema: players, matches tables and standings views (idempotent)
+tournament_test.py        original Udacity tests, converted to pytest
+test_tournament_extra.py  extra tests (pairing logic, config, parameterized SQL, ordering)
+conftest.py               loads tournament.sql once per run; skips DB tests if Postgres is down
+docker-compose.yml        local Postgres 17 that loads tournament.sql on first start
+.github/workflows/ci.yml  lint + tests against a Postgres service container
+```
 
-In your terminal, run the following commands:
-- cd /path/to/vagrant (changes directories to the 'vagrant' directory).
-- vagrant up (starts the virtual machine).
-- vagrant ssh (creates a remote connection to your virtual machine).
-- cd /vagrant/tournament (changes directories to the 'tournament' directory in your virtual machine).
-- psql (launches the PostgreSQL interactive terminal).
-- \i tournament.sql (this command reads in the sql commands from 'tournament.sql' which will create the 'tournaments' database and the necessary tables and views needed by the application).
-- \q (to quit the PostgreSQL interactive terminal).
-- python tournament_test.py (this runs the python tests against the tournament.py module.
+## Development
+```powershell
+uv run pytest              # all tests
+uv run ruff check .        # lint
+uv run ruff format .       # format
+```
+The test run reloads `tournament.sql`, which wipes the database it points at. Database tests are skipped locally when Postgres is unreachable; on CI (`CI=true`) that is a failure. Pure-Python tests (pairing, config, connection errors) always run.
 
-## Results
+## Notes
+- What was broken in the 2016 version: Python 2 only (`print` statements), psycopg2 with a hardcoded `dbname=tournament`, a bare `except` that swallowed connection errors and then crashed on unpacking `None`, a schema file that only worked inside `psql` (`DROP DATABASE` + `\c`), and a Vagrant VM from the Udacity course as the only way to run it.
+- `tournament.sql` no longer creates the database; docker compose (`POSTGRES_DB`) or `createdb tournament` does that.
+- Standings now break ties by player id so pairings are deterministic.
+- All SQL uses query parameters; player names are never formatted into SQL.
 
-The test results should be as show below:
-
-- Events can be deleted.
-- Old matches can be deleted.
-- Player records can be deleted.
-- After deleting, countPlayers() returns zero.
-- After registering a player, countPlayers() returns 1.
-- Players can be registered and deleted.
-- Newly registered players appear in the standings with no matches.
-- After a match, players have updated standings.
-- After one match, players with one win are paired.
-- Success! All tests pass!
-
-## Copyright
-
-This project is part of the udacity full stack web developper nano degree (https://www.udacity.com/course/full-stack-web-developer-nanodegree--nd004). 
-
-It is not licensed.
-
+### Copyright
+This project is part of the Udacity Full Stack Web Developer Nanodegree (https://www.udacity.com/course/full-stack-web-developer-nanodegree--nd004). The test cases and function stubs come from the Udacity course material. The rest is released under the MIT license (see `LICENSE`).
