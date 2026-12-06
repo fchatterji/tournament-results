@@ -1,0 +1,22 @@
+# Local Postgres for tournament.py and the tests (replaces the old Vagrant VM).
+# On first start it creates the "tournament" database and loads tournament.sql.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: tournament
+      POSTGRES_PASSWORD: tournament
+      POSTGRES_DB: tournament
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./tournament.sql:/docker-entrypoint-initdb.d/tournament.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tournament -d tournament"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  pgdata:
