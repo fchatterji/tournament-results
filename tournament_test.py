@@ -62,8 +62,7 @@ def testStandingsBeforeMatches():
         "Newly registered players should have no matches or wins."
     )
     assert {name1, name2} == {"Melpomene Murray", "Randy Schwartz"}, (
-        "Registered players' names should appear in standings, "
-        "even if they have no matches played."
+        "Registered players' names should appear in standings, even if they have no matches played."
     )
 
 
